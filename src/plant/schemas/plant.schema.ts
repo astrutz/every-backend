@@ -110,11 +110,24 @@ export class Plant extends Document {
 
 export const PlantSchema = SchemaFactory.createForClass(Plant);
 
-function calculateNext(from: Date, interval?: number): Date | null {
+function calculateNext(
+  from: Date,
+  interval?: number,
+  boundDate?: Date,
+): Date | null {
   if (!interval) {
     return null;
   }
-  return new Date(from.getTime() + interval * 24 * 60 * 60 * 1000);
+
+  const calculatedDate = new Date(
+    from.getTime() + interval * 24 * 60 * 60 * 1000,
+  );
+
+  if (boundDate && calculatedDate < boundDate) {
+    return boundDate;
+  }
+
+  return calculatedDate;
 }
 
 function getInterval(plant: Plant, key: keyof Plant): number | undefined {
@@ -130,7 +143,7 @@ function getInterval(plant: Plant, key: keyof Plant): number | undefined {
     return plant.dormantPeriod[key] || plant[key];
   }
 
-  return +(plant[key]);
+  return +plant[key];
 }
 
 function applySnooze(
@@ -171,7 +184,12 @@ PlantSchema.virtual('nextFertilizing').get(function () {
   const interval = getInterval(this, 'fertilizingInterval');
   const baseDate = this.lastFertilizedAt || this.birthDate;
 
-  const calculated = calculateNext(baseDate, interval);
+  const nextWatering = calculateNext(
+    this.lastWateredAt || this.birthDate,
+    getInterval(this, 'wateringInterval'),
+  );
+
+  const calculated = calculateNext(baseDate, interval, nextWatering);
 
   return applySnooze(this, 'fertilizing', calculated);
 });
